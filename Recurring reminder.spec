@@ -22,7 +22,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='Recurring reminder_FOCUS状态版',
+    name='Recurring reminder',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

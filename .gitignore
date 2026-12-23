@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+build/
+dist/
+timers.json
+timers-*.tmp
+*.log
+.venv/
+.agents/
+.codex/

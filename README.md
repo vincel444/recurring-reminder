@@ -1,39 +1,51 @@
-# Recurring reminder App
+# Recurring reminder
 
-一个尽量轻量的本地提醒工具：Python + Tkinter + JSON，无额外依赖。
+轻量的 Windows 桌面计时器。多个任务可以同时运行，每段结束时在屏幕中央弹出提醒，并播放系统提示音或自选铃声。应用使用 Python 标准库和 Tkinter，提醒保存在本地。
 
-## 运行
+## 开始使用
 
-优先直接双击：
+双击 `dist\Recurring reminder.exe` 即可运行。请将程序放在有写入权限的文件夹中。
+
+点击「新增提醒」，填写标题和轮次。单段任务只需填写间隔。要设置多段任务，在「多段流程」里每行填一个分段，例如：
 
 ```text
-dist\Recurring reminder.exe
+学习,40
+休息,15
 ```
 
-这是真正的 Windows 图形应用入口，不会出现命令行窗口。
+轮次设为 3 时，上面的流程会运行 3 遍，共提醒 6 次。支持中文逗号、英文逗号或空格。分钟数允许 0 到 1440，轮次允许 1 到 999。0 分钟的分段在下一次计时检查时触发。
 
-如果要用源码方式运行，也可以双击 `Recurring reminder.pyw` 或 `start_reminder.bat`。
+- 左侧 FOCUS 显示最近新增、继续或重置的运行中任务。没有运行任务时显示 REST。
+- 选中列表中的任务可以查看分段、备注、剩余时间和当前轮次。双击任务即可编辑。
+- 暂停会保留剩余时间。修改备注、标题或铃声不会重计时。修改当前分段时长会按新时长重新计时。
+- 多个提醒同时到期时按顺序显示。关闭当前弹窗后会显示下一条，其他任务继续计时。
+- 推荐使用 WAV 铃声。MP3 和 WMA 的播放取决于 Windows 的音频支持。
 
-也可以右键 `dist\Recurring reminder.exe`，发送到桌面快捷方式，把它当普通小应用使用。
+## 数据与备份
 
-## 功能
+程序运行时才会弹窗。关闭程序后，运行中的任务仍保留原定到期时间。再次启动时，已过期的任务会在下一次检查时提醒一次，然后继续下一段。
 
-- 同时设置多个 Recurring reminder
-- 每个提醒可设置标题、备注、间隔分钟数、循环次数
-- 支持多段流程，例如 `学习,40` + `休息,15`，每段结束都会提醒
-- 到点后弹出置顶提醒，并播放系统提示音
-- 可为每个提醒选择本地铃声文件，优先推荐 `.wav`
-- 支持暂停、继续、重置、编辑、删除
-- 配置自动保存在 `timers.json`
-- 应用图标文件位于 `assets\app_icon.ico`
+数据文件 `timers.json` 位于 EXE 旁边，源码运行时则在项目根目录。迁移时先退出应用，再将该文件与程序一起迁移。铃声只保存路径，换电脑后可能需要重新选择。旧版暂停记录没有剩余秒数，首次继续时会从当前段开头计时。
 
-## 打包为 exe（可选）
+保存时先写入临时文件，再替换原文件。若读取失败，应用会提示并保护原文件。可在退出后备份该文件，修复或移走它，再重新启动。请勿将个人提醒数据上传到仓库。
 
-如果之后想双击运行，可以再安装 PyInstaller：
+## 运行源码和测试
+
+推荐使用带 Tkinter 的 Python 3.12。双击 `Recurring reminder.pyw` 或 `start_reminder.bat` 启动。主窗口和弹窗位于 `reminder_app.py`，计时与数据读写位于 `timer_core.py`。
+
+在项目目录中运行测试。桌面测试会短暂打开窗口，使用临时数据并静音。
 
 ```powershell
-pip install pyinstaller
-pyinstaller --onefile --windowed reminder_app.py
+python -m unittest discover -s tests -v
 ```
 
-打包后程序仍会在 exe 同目录保存 `timers.json`。
+## 打包 Windows 版本
+
+仅打包时需要 PyInstaller。请先退出正在运行的 EXE。
+
+```powershell
+python -m pip install pyinstaller
+python -m PyInstaller "Recurring reminder.spec"
+```
+
+输出为 `dist\Recurring reminder.exe`，包含应用图标。
