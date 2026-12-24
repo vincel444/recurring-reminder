@@ -29,6 +29,41 @@ class DesktopTests(unittest.TestCase):
         self.assertTrue(app.buttons[0].instate(["disabled"]))
         self.assertEqual(self.path.read_bytes(), b"[{")
 
+    def test_empty_state_and_table_alternate(self):
+        app = self.open_app()
+        self.assertTrue(app.empty.winfo_ismapped())
+        timer = ReminderTimer("喝水", "", 20, 1)
+        timer.reset()
+        app.timers.append(timer)
+        app.changed(timer.id)
+        app.update()
+        self.assertTrue(app.tree.winfo_ismapped())
+        self.assertFalse(app.empty.winfo_ismapped())
+        self.assertEqual(app.tree.set(timer.id, "segment"), "20 分钟")
+        with patch("reminder_app.messagebox.askyesno", return_value=True):
+            app.delete_selected()
+        app.update()
+        self.assertTrue(app.empty.winfo_ismapped())
+        self.assertFalse(app.tree.winfo_ismapped())
+
+    def test_dial_tracks_selection_and_pause(self):
+        app = self.open_app()
+        active = ReminderTimer("学习", "", 40, 1)
+        active.reset()
+        paused = ReminderTimer.from_dict(
+            {"title": "喝水", "interval_minutes": 20, "enabled": False, "paused_seconds": 600}
+        )
+        app.timers = [active, paused]
+        app.refresh_list(active.id)
+        self.assertEqual(app.dial_state[0], 60)
+        app.tree.selection_set(paused.id)
+        app.update()
+        self.assertEqual(app.dial_state[0], 30)
+        paused_color = app.dial_state[1]
+        app.toggle_selected()
+        self.assertEqual(app.dial_state[0], 30)
+        self.assertNotEqual(app.dial_state[1], paused_color)
+
     def test_dialog_and_selection(self):
         app = self.open_app()
         self.assertIsNone(app.tick_id)

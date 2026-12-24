@@ -1,4 +1,5 @@
 import ctypes
+import math
 import os
 import sys
 import tkinter as tk
@@ -26,14 +27,16 @@ APP_TITLE = "Recurring reminder"
 DATA_FILE = "timers.json"
 TICK_MS = 1000
 
-BG = "#13171b"
-PANEL = "#f2f3ef"
-PANEL_ALT = "#e9ece9"
+BG = "#101315"
+SURFACE = "#1c2226"
+SECONDARY = "#b1bdc1"
+LINE = "#d6ddda"
+PANEL = "#f6f8f6"
 TEXT = "#181e22"
 MUTED = "#586366"
 ACCENT = "#ffab32"
 TEAL = "#62dfcf"
-BORDER = "#586368"
+BORDER = "#364046"
 DANGER = "#b3392c"
 FONT = "Microsoft YaHei UI"
 
@@ -82,22 +85,21 @@ class TimerDialog(tk.Toplevel):
         self.sound_var = tk.StringVar(value=timer.sound_path if timer and timer.sound_path else "")
 
         compact = self.winfo_screenheight() < 800
-        frame = ttk.Frame(self, padding=10 if compact else 18, style="Dialog.TFrame")
+        frame = ttk.Frame(self, padding=12 if compact else 24, style="Dialog.TFrame")
         frame.grid(row=0, column=0, sticky="nsew")
         frame.columnconfigure((0, 1), weight=1)
 
-        ttk.Label(frame, text="提醒内容", style="DialogTitle.TLabel").grid(
-            row=0, column=0, columnspan=2, sticky="w"
-        )
         ttk.Label(
-            frame, text="填写多段流程后，每段单独计时，全部结束算一轮。", style="DialogHint.TLabel"
-        ).grid(
-            row=1,
-            column=0,
-            columnspan=2,
-            sticky="w",
-            pady=(4, 18),
+            frame,
+            text="编辑提醒" if timer else "新增提醒",
+            image=parent.icons["timer"],
+            compound="left",
+            style="DialogTitle.TLabel",
+        ).grid(row=0, column=0, columnspan=2, sticky="w")
+        ttk.Label(frame, text="EDIT TIMER" if timer else "NEW TIMER", style="DialogHint.TLabel").grid(
+            row=0, column=1, sticky="e"
         )
+        tk.Frame(frame, height=1, bg=LINE).grid(row=1, column=0, columnspan=2, sticky="ew", pady=(12, 16))
 
         ttk.Label(frame, text="标题", style="Form.TLabel").grid(row=2, column=0, sticky="w")
         title_entry = ttk.Entry(frame, textvariable=self.title_var, width=44, style="Modern.TEntry")
@@ -114,11 +116,14 @@ class TimerDialog(tk.Toplevel):
         repeat_spin = ttk.Spinbox(frame, from_=1, to=999, textvariable=self.repeat_var, width=14)
         repeat_spin.grid(row=5, column=1, sticky="ew", padx=(14, 0), pady=(6, 14))
 
-        ttk.Label(frame, text="多段流程（每行：名称,分钟，例如：学习,40）", style="Form.TLabel").grid(
+        ttk.Label(frame, text="多段流程", style="Form.TLabel").grid(
             row=6,
             column=0,
             columnspan=2,
             sticky="w",
+        )
+        ttk.Label(frame, text="每行一段，例  学习,40", style="DialogHint.TLabel").grid(
+            row=6, column=1, sticky="e"
         )
         self.segments_text = self.text_box(frame, height=2 if compact else 4)
         self.segments_text.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(6, 14))
@@ -137,25 +142,45 @@ class TimerDialog(tk.Toplevel):
         if timer:
             self.note_text.insert("1.0", timer.note)
 
-        ttk.Label(frame, text="铃声文件（优先 wav）", style="Form.TLabel").grid(row=10, column=0, sticky="w")
+        ttk.Label(frame, text="铃声文件", style="Form.TLabel").grid(row=10, column=0, sticky="w")
+        ttk.Label(frame, text="WAV  /  MP3  /  WMA", style="DialogHint.TLabel").grid(
+            row=10, column=1, sticky="e"
+        )
         sound_row = ttk.Frame(frame, style="Dialog.TFrame")
         sound_row.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(6, 16))
         sound_row.columnconfigure(0, weight=1)
         sound_entry = ttk.Entry(sound_row, textvariable=self.sound_var, style="Modern.TEntry")
         sound_entry.grid(row=0, column=0, sticky="ew")
-        ttk.Button(sound_row, text="选择文件", command=self.pick_sound, style="Ghost.TButton").grid(
-            row=0, column=1, padx=(10, 0)
-        )
-        ttk.Button(sound_row, text="清除", command=self.clear_sound, style="Ghost.TButton").grid(
-            row=0, column=2, padx=(8, 0)
-        )
+        ttk.Button(
+            sound_row,
+            text="选择文件",
+            image=parent.icons["folder-open"],
+            compound="left",
+            command=self.pick_sound,
+            style="Ghost.TButton",
+        ).grid(row=0, column=1, padx=(10, 0))
+        ttk.Button(
+            sound_row,
+            text="清除",
+            image=parent.icons["x"],
+            compound="left",
+            command=self.clear_sound,
+            style="Ghost.TButton",
+        ).grid(row=0, column=2, padx=(8, 0))
 
         button_row = ttk.Frame(frame, style="Dialog.TFrame")
         button_row.grid(row=12, column=0, columnspan=2, sticky="e")
         ttk.Button(button_row, text="取消", command=self.destroy, style="Ghost.TButton").grid(
             row=0, column=0, padx=(0, 10)
         )
-        ttk.Button(button_row, text="保存", command=self.save, style="Accent.TButton").grid(row=0, column=1)
+        ttk.Button(
+            button_row,
+            text="保存",
+            image=parent.icons["check"],
+            compound="left",
+            command=self.save,
+            style="Accent.TButton",
+        ).grid(row=0, column=1)
 
         title_entry.focus_set()
         self.bind("<Escape>", lambda _event: self.destroy())
@@ -177,11 +202,11 @@ class TimerDialog(tk.Toplevel):
             height=height,
             wrap="word",
             relief="flat",
-            bg=PANEL_ALT,
+            bg="white",
             fg=TEXT,
             insertbackground=TEXT,
             highlightthickness=1,
-            highlightbackground=BORDER,
+            highlightbackground="#bbc4c5",
             highlightcolor=ACCENT,
             padx=10,
             pady=8,
@@ -245,6 +270,12 @@ class ReminderApp(tk.Tk):
         self.rows = {}
         self.selected = None
         self.tick_id = self.layout_id = None
+        icon_dir = resource_path(os.path.join("assets", "ui"))
+        self.icons = {
+            name[:-4]: tk.PhotoImage(file=os.path.join(icon_dir, name))
+            for name in os.listdir(icon_dir)
+            if name.endswith(".png")
+        }
         self.setup_style()
         self.create_widgets()
         try:
@@ -270,8 +301,30 @@ class ReminderApp(tk.Tk):
         ]:
             style.configure(name + ".TLabel", font=(FONT, -size, weight), background=PANEL, foreground=color)
         style.configure("Dialog.TFrame", background=PANEL)
-        style.configure("Modern.TEntry", padding=6, bordercolor="#adb6b4", fieldbackground="white")
-        style.configure("TSpinbox", padding=5)
+        style.configure("Modern.TEntry", padding=6, bordercolor="#bbc4c5", fieldbackground="white")
+        style.configure(
+            "Vertical.TScrollbar", background="#afbcbb", troughcolor="#e5eae7", borderwidth=0, arrowsize=11
+        )
+        style.layout(
+            "Vertical.TScrollbar",
+            [
+                (
+                    "Vertical.Scrollbar.trough",
+                    {
+                        "sticky": "ns",
+                        "children": [("Vertical.Scrollbar.thumb", {"expand": "1", "sticky": "nswe"})],
+                    },
+                )
+            ],
+        )
+        style.configure("TSpinbox", padding=5, bordercolor="#bbc4c5", arrowsize=14)
+        for key in ("TSpinbox", "Modern.TEntry"):
+            style.map(
+                key,
+                bordercolor=[("focus", ACCENT)],
+                lightcolor=[("focus", ACCENT)],
+                darkcolor=[("focus", ACCENT)],
+            )
         for name, bg, hover, fg in [
             ("Accent", ACCENT, "#ffbc59", TEXT),
             ("Ghost", "#dfe4e1", "#cdd5d2", TEXT),
@@ -284,7 +337,7 @@ class ReminderApp(tk.Tk):
                 background=bg,
                 foreground=fg,
                 borderwidth=0,
-                padding=(8, 7),
+                padding=(4, 7),
                 anchor="center",
                 relief="flat",
             )
@@ -293,38 +346,44 @@ class ReminderApp(tk.Tk):
                 background=[("disabled", "#e5e8e5"), ("active", hover)],
                 foreground=[("disabled", "#919997")],
             )
+        self.row_height = 50
         self.row_font = tkfont.Font(family=FONT, size=-14)
         style.configure(
             "Treeview",
             background=PANEL,
             fieldbackground=PANEL,
             foreground=TEXT,
-            rowheight=45,
+            rowheight=self.row_height,
+            bordercolor=PANEL,
+            lightcolor=PANEL,
+            darkcolor=PANEL,
             borderwidth=0,
             font=self.row_font,
         )
         style.configure(
             "Treeview.Heading",
-            background="#252c30",
-            foreground=PANEL,
+            background="#e6ebe9",
+            foreground=MUTED,
             padding=(0, 9),
             relief="flat",
             borderwidth=0,
             font=(FONT, -13, "bold"),
         )
-        style.map("Treeview.Heading", background=[("active", "#252c30")])
-        style.map("Treeview", background=[("selected", "#ffdfa9")], foreground=[("selected", TEXT)])
+        style.map("Treeview.Heading", background=[("active", "#e6ebe9")])
+        style.map("Treeview", background=[("selected", "#ffe3b5")], foreground=[("selected", TEXT)])
 
     def create_widgets(self):
         self.canvas = tk.Canvas(self, bg=BG, highlightthickness=0)
         self.canvas.place(relwidth=1, relheight=1)
         self.canvas.bind("<Configure>", self.resize)
+        self.empty = tk.Canvas(self, bg=PANEL, highlightthickness=0)
+        self.empty.bind("<Configure>", self.draw_empty)
         self.columns = ("title", "segment", "round", "remaining", "status")
         self.tree = ttk.Treeview(self, columns=self.columns, show="headings", selectmode="browse")
         for name, label in zip(self.columns, ("任务", "当前分段", "轮次", "剩余时间", "状态")):
             self.tree.heading(name, text=label)
             self.tree.column(name, stretch=False, minwidth=1, anchor="center")
-        self.tree.tag_configure("stripe", background="#e6eae7")
+        self.tree.tag_configure("stripe", background="#edf1ef")
         self.tree.tag_configure("paused", foreground="#806033")
         self.tree.tag_configure("done", foreground="#607576")
         self.scroll = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
@@ -333,14 +392,17 @@ class ReminderApp(tk.Tk):
         self.tree.bind("<Double-1>", lambda e: self.edit_selected() if self.tree.identify_row(e.y) else None)
         self.tree.bind("<Return>", lambda e: self.edit_selected())
         self.buttons = []
+        self.button_icons = ["plus", "pause", "rotate-ccw", "pencil", "trash-2"]
         for label, action, kind in [
-            ("+ 新增提醒", self.add_timer, "Accent"),
+            ("新增提醒", self.add_timer, "Accent"),
             ("暂停", self.toggle_selected, "Ghost"),
             ("重置", self.reset_selected, "Ghost"),
             ("编辑", self.edit_selected, "Ghost"),
             ("删除", self.delete_selected, "Danger"),
         ]:
-            self.buttons.append(ttk.Button(self, text=label, command=action, style=kind + ".TButton"))
+            self.buttons.append(
+                ttk.Button(self, text=label, compound="left", command=action, style=kind + ".TButton")
+            )
 
     def resize(self, event):
         if self.layout_id:
@@ -394,108 +456,215 @@ class ReminderApp(tk.Tk):
         c = self.canvas
         c.delete("all")
         self.fields = {}
-        margin, gap = 18, 14
-        side = min(275, (width - 2 * margin - 2 * gap - 478) // 2, int(width * 0.212))
+        small = width < 1080
+        compact = height < 640
+        margin, gap = (12, 10) if small else (22, 16)
+        side = min(310, (width - 2 * (margin + gap) - 478) // 2, int(width * 0.214))
         left = margin + side + gap
         right = width - left
-        top, bottom = 102, height - 20
-        x1, x2 = margin + side // 2, width - margin - side // 2
-        for x in range(0, width, 38):
-            c.create_line(x, 0, x, height, fill="#23292d")
-        for y in range(0, height, 38):
-            c.create_line(0, y, width, y, fill="#23292d")
-        c.create_rectangle(margin, 16, width - margin, 82, fill=PANEL, outline="")
-        c.create_rectangle(margin, 78, width - margin, 83, fill=ACCENT, outline="")
-        for i in range(4):
-            x = 39 + 9 * i
-            c.create_polygon(x, 62, x + 11, 33, x + 17, 33, x + 6, 62, fill=TEXT if i < 3 else ACCENT)
-        self.label(238, 47, "TRACE / LOOP TIMER", 30, TEXT, True, True)
-        self.label(486, 47, "Recurring reminder", 16, MUTED)
-        self.field("online", width - 104, 47, 145, 17, TEXT, True)
-        self.label(width - 258, 47, "MODULE  02", 15, MUTED, True, True)
-        for x, w, fill in [
-            (margin, side, "#20262a"),
-            (left, right - left, PANEL),
-            (right + gap, side, "#20262a"),
+        top, bottom = (77 if compact else 99), height - margin
+        mid, x1 = width // 2, margin + side // 2
+        x2 = width - x1
+        inset = 14 if small else 20
+        usable = side - 2 * inset
+        body = top + (65 if compact else 80)
+        end = bottom - inset
+        space = end - body
+        # Header and panel seams share the same grid.
+        for x in range(0, width, 36):
+            c.create_line(x, 0, x, height, fill="#1c2125")
+        for y in range(0, height, 36):
+            c.create_line(0, y, width, y, fill="#1c2125")
+        y = (top - gap) // 2
+        c.create_rectangle(0, 0, width, top - gap, fill=BG, outline="")
+        c.create_line(margin, top - gap, width - margin, top - gap, fill=BORDER)
+        c.create_line(margin, top - gap, margin + side, top - gap, fill=ACCENT, width=2)
+        for i in range(3):
+            x = margin + 3 + 12 * i
+            c.create_polygon(x, y + 15, x + 11, y - 15, x + 20, y - 15, x + 9, y + 15, fill=ACCENT)
+
+        def heading(x, text, color, size, mono=False):
+            return c.create_text(x, y, text=text, fill=color, anchor="w", font=self.font(size, True, mono))
+
+        heading(margin + 62, "TRACE", PANEL, 26)
+        heading(margin + 160, "/", ACCENT, 22, True)
+        heading(margin + 186, "LOOP TIMER", PANEL, 25)
+        c.create_line(margin + 368, y - 10, margin + 368, y + 10, fill=BORDER)
+        heading(margin + 387, APP_TITLE, SECONDARY, 14)
+        self.indicator = c.create_oval(
+            width - margin - 210, y - 4, width - margin - 202, y + 4, outline="", fill=TEAL
+        )
+        self.field("online", width - margin - 151, y, 90, 15, TEAL, True)
+        for i, bar in enumerate("1021003012100131010012"):
+            x = width - margin - 85 + i * 4
+            if bar != "0":
+                c.create_rectangle(x, y - 10, x + int(bar), y + 10, fill="#788489", outline="")
+
+        for x, w, icon, title, sub, light in [
+            (margin, side, "scan-line", "任务档案", "TASK FILE", False),
+            (left, right - left, "list-checks", "提醒列表", "MISSION QUEUE", True),
+            (right + gap, side, "timer", "选中任务", "TIMER", False),
         ]:
             c.create_polygon(
-                x + 17,
+                x,
+                top,
+                x + w - 15,
                 top,
                 x + w,
-                top,
+                top + 15,
                 x + w,
-                bottom - 17,
-                x + w - 17,
                 bottom,
                 x,
                 bottom,
-                x,
-                top + 17,
-                fill=fill,
-                outline=BORDER,
-                width=1,
+                fill=PANEL if light else SURFACE,
+                outline="" if light else BORDER,
             )
-        for x, title, sub in [(x1, "TASK FILE", "当前任务档案"), (x2, "ALERT", "选中任务")]:
-            self.label(x, top + 31, title, 23, PANEL, True, True)
-            self.label(x, top + 58, sub, 14, "#b4c0c2")
-        self.label(width // 2, top + 29, "MISSION QUEUE", 24, TEXT, True, True)
-        self.label(width // 2, top + 56, "提醒列表", 15, MUTED, True)
-        # The three panels share a header and bottom baseline.
-        start, end = top + 80, bottom - 22
-        block = (end - start) / 10
-        half = side // 2 - 14
-        usable = 2 * half - 14
-
-        def box(x, a, b, fill, outline):
-            c.create_rectangle(
-                x - half, start + a * block, x + half, start + b * block, fill=fill, outline=outline, width=1
+            c.create_image(x + inset + 10, top + (30 if compact else 35), image=self.icons[icon])
+            c.create_text(
+                x + inset + 31,
+                top + (30 if compact else 35),
+                anchor="w",
+                text=title,
+                fill=TEXT if light else PANEL,
+                font=self.font(18, True),
             )
+            if light or side >= 246:
+                c.create_text(
+                    x + w - inset,
+                    top + (30 if compact else 35),
+                    anchor="e",
+                    text=sub,
+                    font=self.font(13, True, True),
+                    fill=MUTED if light else SECONDARY,
+                )
+            c.create_line(x + inset, body - 8, x + w - inset, body - 8, fill=LINE if light else BORDER)
 
-        box(x1, 0, 3.5, BG, BORDER)
-        self.label(x1, start + 1.22 * block, "FOCUS", min(44, int(block)), ACCENT, True, True)
-        self.field("focus", x1, start + 2.55 * block, usable, min(25, int(block * 0.67)), TEAL)
-        for index, (key, title) in enumerate(
-            [("total", "总提醒数"), ("active", "运行中"), ("next", "最近提醒")]
+        # A small signal trace distinguishes the live focus from the selected timer.
+        a, b = margin + inset, margin + side - inset
+        focus_h = int(space * 0.45)
+        y0, y1 = body + 10, body + focus_h
+        c.create_rectangle(a, y0, b, y1, fill="#111619", outline="")
+        for x, dx in [(a, 1), (b, -1)]:
+            for y, dy in [(y0, 1), (y1, -1)]:
+                c.create_line(x + dx * 11, y, x, y, x, y + dy * 11, fill="#879398", width=2)
+        self.label(x1, y0 + (y1 - y0) * 0.27, "FOCUS", min(40, usable // 4, focus_h // 5), ACCENT, True, True)
+        self.field("focus", x1, y0 + (y1 - y0) * 0.54, usable - 14, min(24, focus_h // 8), PANEL)
+        self.trace = []
+        for i in range(-16, 17):
+            x = x1 + i * (usable - 28) / 32
+            y = y0 + (y1 - y0) * 0.8
+            h = min(22, focus_h * 0.09) * (0.15 + 0.85 * abs(math.cos(i * 1.09)) ** 2) * (1 - abs(i) / 20)
+            self.trace.append(c.create_line(x, y - h, x, y + h, width=2, fill=TEAL))
+        step = (space - focus_h - 10) / 3
+        for i, (key, title, icon) in enumerate(
+            [("total", "总提醒数", "layers"), ("active", "运行中", "activity"), ("next", "最近提醒", "bell")]
         ):
-            a = 3.8 + index * 2.15
-            box(x1, a, a + 1.9, PANEL, PANEL)
-            y = start + (a + 0.95) * block
-            self.field(key, x1 - half * 0.46, y, half - 6, 27, TEXT, True)
-            self.label(x1 + half * 0.47, y, title, 14, TEXT, True)
-            c.create_line(x1 - half, y + 0.95 * block, x1 + half, y + 0.95 * block, width=4, fill=ACCENT)
-        box(x2, 0, 5.1, BG, ACCENT)
-        self.field("preview", x2, start + 0.76 * block, usable, 20, PANEL)
-        self.field("segment", x2, start + 1.78 * block, usable, 15, TEAL)
-        self.label(x2, start + 2.86 * block, "剩余时间", 14, "#bbc3c5")
-        self.field("time", x2, start + 4 * block, usable, min(43, int(block * 1.15)), ACCENT, True)
-        box(x2, 5.4, 7.55, BG, BORDER)
-        self.label(x2, start + 6 * block, "铃声文件", 14, "#bbc3c5")
-        self.field("sound", x2, start + 6.94 * block, usable, 16, PANEL)
-        box(x2, 7.85, 10, PANEL, PANEL)
-        self.label(x2, start + 8.47 * block, "当前轮次 / 总轮次", 14, MUTED, True)
-        self.field("progress", x2, start + 9.38 * block, usable, 25, TEXT, True)
+            y = y1 + 10 + (i + 0.5) * step
+            if i:
+                c.create_line(a, y - step / 2, b, y - step / 2, fill=BORDER)
+            c.create_image(a + 10, y, image=self.icons[icon])
+            c.create_text(a + 28, y, anchor="w", text=title, font=self.font(14), fill=SECONDARY)
+            self.field(key, b - (usable - 90) / 2, y, usable - 90, 24, TEAL if i == 1 else PANEL, True)
 
-        avail = right - left - 24
-        table = avail - 17
-        table_height = end - start - 96
-        self.tree.place(x=left + 12, y=start, width=table, height=table_height)
-        self.scroll.place(x=left + 12 + table, y=start, width=17, height=table_height)
-        self.field("flow", width // 2, end - 80, avail - 12, 14, TEXT)
-        self.field("note", width // 2, end - 58, avail - 12, 13, MUTED)
-        fixed = [70, 88, 63]
-        flexible = table - sum(fixed) - 4
-        self.widths = [flexible // 2, flexible - flexible // 2, *fixed]
-        for key, w in zip(self.columns, self.widths):
-            self.tree.column(key, width=w)
-        unit = (avail - 4 * 6 - 32) // 5
+        self.field("preview", x2, body + space * 0.079, usable, min(23, space // 17), PANEL)
+        self.field("segment", x2, body + space * 0.168, usable, 14, TEAL)
+        radius = min((side - 2 * inset) // 2 - 4, int(space * 0.205))
+        cy = body + space * 0.425
+        self.dial = []
+        self.dial_state = None
+        for i in range(60):
+            angle = math.radians(i * 6 - 90)
+            dx, dy = math.cos(angle), math.sin(angle)
+            inner = radius - (12 if i % 5 == 0 else 6)
+            self.dial.append(
+                c.create_line(
+                    x2 + dx * inner,
+                    cy + dy * inner,
+                    x2 + dx * radius,
+                    cy + dy * radius,
+                    width=3 if i % 5 == 0 else 2,
+                    fill=BORDER,
+                )
+            )
+        self.field("time", x2, cy - radius * 0.09, 2 * radius - 38, min(52, int(radius * 0.43)), ACCENT, True)
+        self.label(x2, cy + radius * 0.28, "剩余时间", 13, SECONDARY)
+        for i, (key, title, icon) in enumerate(
+            [("progress", "当前轮次 / 总轮次", "repeat-2"), ("sound", "铃声文件", "music-2")]
+        ):
+            y = body + space * (0.66 + 0.18 * i)
+            c.create_line(x2 - usable / 2, y, x2 + usable / 2, y, fill=BORDER)
+            c.create_image(
+                x2 - self.font(13).measure(title) / 2 - 12, y + space * 0.06, image=self.icons[icon]
+            )
+            self.label(x2 + 12, y + space * 0.06, title, 13, SECONDARY)
+            self.field(key, x2, y + space * 0.132, usable, 21 if i == 0 else 15, PANEL, i == 0)
+
+        avail = right - left - 2 * inset
+        table_height = space - (106 if compact else 126)
+        self.table_box = (left + inset, body + 6, avail, table_height)
+        self.place_table()
+        c.create_line(
+            left + inset, body + table_height + 10, right - inset, body + table_height + 10, fill=LINE
+        )
+        self.field("flow", mid, end - (78 if compact else 93), avail - 12, 14, TEXT)
+        self.field("note", mid, end - (57 if compact else 68), avail - 12, 13, MUTED)
+        unit = (avail - 4 * 6 - 34) // 5
         for i, button in enumerate(self.buttons):
-            x = left + 12 + i * (unit + 6) + (32 if i else 0)
-            w = unit + (32 if not i else 0)
-            button.place(x=x, y=end - 39, width=w if i < 4 else right - 12 - x, height=39)
+            x = left + inset + i * (unit + 6) + (34 if i else 0)
+            w = unit + (34 if not i else 0)
+            h = 37 if compact else 44
+            button.place(x=x, y=end - h, width=w if i < 4 else right - inset - x, height=h)
         self.rows.clear()
         if hasattr(self, "by_id"):
             self.render()
             self.select()
+
+    def place_table(self):
+        x, y, w, h = self.table_box
+        if not self.timers:
+            self.tree.place_forget()
+            self.scroll.place_forget()
+            self.empty.place(x=x, y=y, width=w, height=h)
+        else:
+            self.empty.place_forget()
+            if len(self.timers) * self.row_height + 40 > h:
+                w -= 13
+                self.scroll.place(x=x + w, y=y, width=13, height=h)
+            else:
+                self.scroll.place_forget()
+            self.tree.place(x=x, y=y, width=w, height=h)
+        fixed = [70, 88, 66]
+        flexible = w - sum(fixed) - 4
+        widths = [flexible // 2, flexible - flexible // 2, *fixed]
+        if getattr(self, "widths", None) != widths:
+            self.rows.clear()
+            self.widths = widths
+            for key, width in zip(self.columns, widths):
+                self.tree.column(key, width=width)
+
+    def draw_empty(self, event):
+        c = self.empty
+        c.delete("all")
+        x, y = event.width // 2, event.height // 2 - 22
+        c.create_oval(x - 46, y - 46, x + 46, y + 46, fill="#e5eae8", outline="")
+        c.create_image(x, y, image=self.icons["timer-reset"])
+        for dx in (-1, 1):
+            for dy in (-1, 1):
+                a, b = x + dx * 56, y + dy * 40
+                c.create_line(a - 4, b, a + 4, b, fill="#94a0a2")
+                c.create_line(a, b - 4, a, b + 4, fill="#94a0a2")
+        c.create_text(x, y + 74, text="暂无提醒", fill=MUTED, font=self.font(16, True))
+
+    def update_dial(self, timer, remaining):
+        duration = timer.interval_minutes * 60 if timer else 0
+        count = min(60, math.ceil(60 * (remaining or 0) / duration)) if duration else 0
+        color = ACCENT if timer and timer.enabled else SECONDARY
+        if self.dial_state == (count, color):
+            return
+        self.dial_state = (count, color)
+        for index, item in enumerate(self.dial):
+            self.canvas.itemconfigure(item, fill=color if index < count else "#475157")
+        self.canvas.itemconfigure(self.fields["time"][0], fill=color)
 
     def apply_window_icon(self, window):
         if os.path.exists(ICON_PATH):
@@ -608,6 +777,7 @@ class ReminderApp(tk.Tk):
             self.tick_id = self.after(TICK_MS, self.tick)
 
     def refresh_list(self, select_id=None):
+        self.place_table()
         self.by_id = {t.id: t for t in self.timers}
         for item in self.tree.get_children():
             if item not in self.by_id:
@@ -629,6 +799,8 @@ class ReminderApp(tk.Tk):
             status = "已完成" if timer.completed else "运行中" if timer.enabled else "已暂停"
             current = min(timer.done_count + 1, timer.repeat_count)
             segment = timer.current_segment()["name"]
+            if len(timer.segments) == 1 and segment == timer.title:
+                segment = f"{timer.interval_minutes} 分钟"
             raw = (
                 timer.title,
                 segment,
@@ -657,20 +829,37 @@ class ReminderApp(tk.Tk):
             else "UNSAVED" if self.unsaved else "ACTIVE" if active else "STANDBY"
         )
         self.display("online", status)
+        color = ACCENT if self.read_only or self.unsaved else TEAL if active else SECONDARY
+        self.canvas.itemconfigure(self.indicator, fill=color)
+        self.canvas.itemconfigure(self.fields["online"][0], fill=color)
+        for line in self.trace:
+            self.canvas.itemconfigure(line, fill=TEAL if active else "#526167")
 
     def select(self, event=None):
         ids = self.tree.selection()
         timer = self.selected = self.by_id.get(ids[0]) if ids else None
         for i, button in enumerate(self.buttons):
-            button.configure(state="disabled" if self.read_only or (i and not timer) else "normal")
+            disabled = self.read_only or (i and not timer)
+            icon = self.button_icons[i]
+            if i == 1 and timer and not timer.enabled:
+                icon = "play"
+            button.configure(
+                state="disabled" if disabled else "normal",
+                image=self.icons[icon + "-off" if disabled and i else icon],
+            )
         toggle = "暂停" if not timer or timer.enabled else "重启" if timer.completed else "继续"
         self.buttons[1].configure(text=toggle)
         self.display("preview", timer.title if timer else "未选择任务")
         flow = "   /   ".join(f"{s['name']} {s['minutes']} 分钟" for s in timer.segments) if timer else ""
         self.display("flow", flow)
         self.display("note", " ".join(timer.note.splitlines()) if timer else "")
-        self.display("segment", timer.current_segment()["name"] if timer else "-")
-        self.display("time", self.format_remaining(timer.remaining_seconds()) if timer else "--:--")
+        segment = timer.current_segment()["name"] if timer else ""
+        if timer and segment == timer.title:
+            segment = "已完成" if timer.completed else "运行中" if timer.enabled else "已暂停"
+        self.display("segment", segment)
+        remaining = timer.remaining_seconds() if timer else None
+        self.display("time", self.format_remaining(remaining) if timer else "--:--")
+        self.update_dial(timer, remaining)
         sound = (os.path.basename(timer.sound_path) or "系统提示音") if timer else "-"
         self.display("sound", sound)
         progress = (
@@ -682,7 +871,8 @@ class ReminderApp(tk.Tk):
         for timer in self.timers:
             if not timer.enabled:
                 continue
-            text = self.format_remaining(timer.remaining_seconds(at))
+            remaining = timer.remaining_seconds(at)
+            text = self.format_remaining(remaining)
             raw, tags = self.rows[timer.id]
             if raw[3] == text:
                 continue
@@ -690,6 +880,7 @@ class ReminderApp(tk.Tk):
             self.rows[timer.id] = (*raw[:3], text, raw[4]), tags
             if timer is self.selected:
                 self.display("time", text)
+                self.update_dial(timer, remaining)
 
     def format_remaining(self, seconds):
         if seconds is None:
@@ -756,9 +947,19 @@ class ReminderApp(tk.Tk):
         popup.resizable(False, False)
         popup.attributes("-topmost", True)
         self.apply_window_icon(popup)
-        frame = ttk.Frame(popup, padding=24, style="Dialog.TFrame")
+        tk.Label(
+            popup,
+            text="  SEGMENT END",
+            image=self.icons["bell-ring"],
+            compound="left",
+            bg=SURFACE,
+            fg=PANEL,
+            font=self.font(15, True, True),
+            pady=12,
+        ).pack(fill="x")
+        tk.Frame(popup, bg=ACCENT, height=3).pack(fill="x")
+        frame = ttk.Frame(popup, padding=22, style="Dialog.TFrame")
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="SEGMENT END", style="DialogHint.TLabel").pack()
         heading = self.clipped(title, self.font(21, True), 402)
         ttk.Label(frame, text=heading, style="DialogTitle.TLabel").pack(pady=(4, 10))
         message = tk.Text(
@@ -767,7 +968,7 @@ class ReminderApp(tk.Tk):
             bg=PANEL,
             fg=TEXT,
             width=46,
-            height=6 if len(note) > 65 or note.count("\n") >= 3 else 3,
+            height=min(6, max(1, sum(1 + len(line) // 26 for line in note.split("\n")))),
             relief="flat",
             wrap="char",
             highlightthickness=0,
@@ -777,8 +978,16 @@ class ReminderApp(tk.Tk):
         message.configure(state="disabled")
         message.pack()
         detail = self.clipped(detail, self.font(14, True), 402)
-        ttk.Label(frame, text=detail, style="Form.TLabel").pack(pady=(8, 16))
-        button = ttk.Button(frame, text="知道了", command=self.close_notification, style="Accent.TButton")
+        tk.Frame(frame, height=1, bg=LINE).pack(fill="x", pady=(18, 12))
+        ttk.Label(frame, text=detail, style="Form.TLabel").pack(pady=(0, 16))
+        button = ttk.Button(
+            frame,
+            text="知道了",
+            image=self.icons["check"],
+            compound="left",
+            command=self.close_notification,
+            style="Accent.TButton",
+        )
         button.pack(fill="x")
         popup.protocol("WM_DELETE_WINDOW", self.close_notification)
         popup.bind("<Escape>", lambda e: self.close_notification())

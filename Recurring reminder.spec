@@ -5,7 +5,7 @@ a = Analysis(
     ['Recurring reminder.pyw'],
     pathex=[],
     binaries=[],
-    datas=[('assets\\app_icon.ico', 'assets'), ('assets\\app_icon.png', 'assets')],
+    datas=[('assets\\app_icon.ico', 'assets'), ('assets\\app_icon.png', 'assets'), ('assets\\ui', 'assets/ui')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
